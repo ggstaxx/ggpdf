@@ -569,3 +569,44 @@ func zoomOf(p *ggui.Probe, v *View) (zoom float64) {
 	p.Do(func(u ggui.UI) { zoom = u.Peek(v.Zoom()) })
 	return zoom
 }
+
+// A long document costs no more widgets than a short one: only the pages in
+// and around the window are made.
+func TestPagesMakesOnlyNearPages(t *testing.T) {
+	f := newFake(2000, ggpdf.Size{W: 200, H: 300})
+	v := New(f)
+	made := map[int]bool{}
+	v.SetOverlay(func(page int) ggui.Widget { made[page] = true; return nil })
+	p := ggui.NewProbe(v.Pages(), ggui.Sz(400, 600))
+	defer p.Close()
+	settle(t, p, f)
+	p.Do(func(u ggui.UI) { v.GoToPage(u, 1000) })
+	settle(t, p, f)
+	if len(made) > 20 || !made[1000] {
+		t.Fatalf("made %d pages, page 1000 among them: %v", len(made), made[1000])
+	}
+	var page int
+	p.Do(func(u ggui.UI) { page = u.Peek(v.Current()) })
+	if page != 1000 {
+		t.Fatalf("current page = %d, want 1000", page)
+	}
+	if got, want := rectOf(t, p, "Page 1001").Origin.Y, DefaultGap; math.Abs(got-want) > 1 {
+		t.Fatalf("page 1001 is at %v, want %v", got, want)
+	}
+}
+
+// Showing a long document costs no more than showing a short one.
+func TestPagesCostIsNotPerPage(t *testing.T) {
+	allocs := func(n int) float64 {
+		f := newFake(n, ggpdf.Size{W: 200, H: 300})
+		return testing.AllocsPerRun(3, func() {
+			p := ggui.NewProbe(New(f).Pages(), ggui.Sz(400, 600))
+			p.Frame()
+			p.Close()
+		})
+	}
+	short, long := allocs(10), allocs(5000)
+	if long > 2*short {
+		t.Fatalf("%v allocations for 5000 pages, %v for 10", long, short)
+	}
+}

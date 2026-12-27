@@ -14,14 +14,11 @@ import (
 // window's scale changes, and shows its last drawing stretched meanwhile.
 func (v *View) Page(page int) ggui.Widget {
 	v.mounted = true
-	return v.page(page, nil)
+	return v.page(page)
 }
 
-// page is the widget of a page. Its image and its overlay are there
-// while near says so, and always when near is nil; the paper is there
-// either way, so that a page far from the window costs next to nothing
-// and still takes its room.
-func (v *View) page(page int, near ggui.Source[bool]) ggui.Widget {
+// page is the widget of a page.
+func (v *View) page(page int) ggui.Widget {
 	size := v.strip.sizes[page]
 	// Built where it is mounted, where the scale of its window is known,
 	// though the page may be made before any window is.
@@ -45,13 +42,7 @@ func (v *View) page(page int, near ggui.Source[bool]) ggui.Widget {
 			return layers
 		})
 	}
-	var inner ggui.Widget
-	if near == nil {
-		inner = content()
-	} else {
-		inner = ggui.If(near, content)
-	}
-	return widget.Box(inner).Fill(color.White).
+	return widget.Box(content()).Fill(color.White).
 		BindWidth(ggui.Map(v.zoom, func(zoom float64) float64 { return size.W * zoom })).
 		BindHeight(ggui.Map(v.zoom, func(zoom float64) float64 { return size.H * zoom }))
 }
@@ -61,8 +52,10 @@ func (v *View) page(page int, near ggui.Source[bool]) ggui.Widget {
 // a wheel with Ctrl held, or Command on a Mac, zooms about the pointer.
 func (v *View) Pages() ggui.Widget {
 	v.mounted = true
-	// The pages to draw: the window and half of one on either side, so
-	// that a page is ready as it scrolls in.
+	// The pages to make: the window and half of one on either side, so
+	// that a page is ready as it scrolls in. The room of the others is
+	// taken by a spacer before and after, so that a long document costs
+	// no more than a short one.
 	span := ggui.Derived(func(r ggui.Read) [2]int {
 		extent := r.Get(v.window).H
 		if extent <= 0 {
@@ -71,11 +64,34 @@ func (v *View) Pages() ggui.Widget {
 		first, end := v.strip.span(r.Get(v.offset)-extent/2, 2*extent, r.Get(v.zoom))
 		return [2]int{first, end}
 	})
-	rows := make([]ggui.Widget, v.NumPages())
-	for i := range rows {
-		rows[i] = v.page(i, ggui.Map(span, func(s [2]int) bool { return s[0] <= i && i < s[1] }))
-	}
-	column := widget.Box(widget.Column(rows...).Gap(v.strip.gap).Align(widget.AlignCenter)).Pad(v.strip.gap)
+	near := ggui.Map(span, func(s [2]int) []int {
+		pages := make([]int, 0, s[1]-s[0])
+		for i := s[0]; i < s[1]; i++ {
+			pages = append(pages, i)
+		}
+		return pages
+	})
+	gap, total := v.strip.gap, v.strip.before[v.NumPages()]
+	// before is the room of the pages above the first one made, after that
+	// of those below the last with the gap at the column's end.
+	before := ggui.Derived(func(r ggui.Read) float64 {
+		first := r.Get(span)[0]
+		return v.strip.before[first]*r.Get(v.zoom) + float64(first)*gap
+	})
+	after := ggui.Derived(func(r ggui.Read) float64 {
+		end := r.Get(span)[1]
+		return (total-v.strip.before[end])*r.Get(v.zoom) + float64(v.NumPages()-end+1)*gap
+	})
+	widest := ggui.Map(v.zoom, func(zoom float64) float64 { return v.strip.widest * zoom })
+	pages := widget.EachKeyed(near, func(i int) int { return i },
+		func(_ ggui.Build, i int, _ ggui.Source[int]) ggui.Widget {
+			return widget.Padding(v.page(i), gap, 0, 0, 0)
+		}).Align(widget.AlignCenter)
+	column := widget.Padding(widget.Column(
+		widget.Box(widget.EmptyBox()).BindWidth(widest).BindHeight(before),
+		pages,
+		widget.Box(widget.EmptyBox()).BindHeight(after),
+	).Align(widget.AlignCenter), 0, gap, 0, gap)
 	f := &frame{}
 	centered := ggui.Custom(func(m *ggui.Mount) *centered {
 		c := &centered{view: v, frame: f, port: m.Port(), child: m.Slot(column)}
