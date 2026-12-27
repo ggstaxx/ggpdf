@@ -22,17 +22,23 @@ type document struct{ doc *pdf.Document }
 
 // Open opens the PDF file at path.
 func Open(path string) (ggpdf.Document, error) {
-	doc, err := pdf.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("ggpdf/folio: %w", err)
-	}
-	return &document{doc}, nil
+	return open(func() (*pdf.Document, error) { return pdf.Open(path) })
 }
 
 // OpenReader opens the PDF of size bytes that r reads, which is read as
 // pages need it and must stay readable until the document is closed.
 func OpenReader(r io.ReaderAt, size int64) (ggpdf.Document, error) {
-	doc, err := pdf.NewReader(r, size)
+	return open(func() (*pdf.Document, error) { return pdf.NewReader(r, size) })
+}
+
+// open turns a panic over a damaged file into an error, as with does.
+func open(fn func() (*pdf.Document, error)) (_ ggpdf.Document, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("ggpdf/folio: %v", r)
+		}
+	}()
+	doc, err := fn()
 	if err != nil {
 		return nil, fmt.Errorf("ggpdf/folio: %w", err)
 	}
