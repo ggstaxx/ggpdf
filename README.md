@@ -103,9 +103,13 @@ view.Zoom()               // ggui.Source[float64], logical pixels per point
 view.Current()            // ggui.Source[int], the page at the top
 view.SetZoom(u, 1.5)      // keeps the place at the middle of the top
 view.SetZoomAt(u, 2, at)  // keeps the place at a point of the window
-view.ZoomToWidth(u)
+view.ZoomToWidth(u) // and stay fitted until another zoom
 view.GoTo(u, link.Target) // a page, or a point on one
 ```
+
+Before a View is shown, `view.FollowWidth()` has it open fitted to the
+window's width, and `view.Resume(old)` takes up the zoom and place of
+another View, as after reading a changed file again.
 
 Pages are drawn off the UI goroutine at the pixels of the screen they are
 on, only in and around the window, and again when the zoom changes; the

@@ -128,6 +128,18 @@ func (c *centered) Layout(lc *ggui.Layout, cs ggui.Constraints) ggui.Size {
 		width = max(width, window.Extent)
 	}
 	lc.Place(c.child, ggui.Pt((width-size.W)/2, 0))
+	// The window the pages are in is known here; the zoom that fits it is
+	// set after the layout, which lays them out again.
+	if v := c.view; v.fit {
+		if window, ok := widget.ScrollViewportOf(lc.Env()); ok && window.Extent > 0 {
+			extent := window.Extent
+			c.port.Post(func(u ggui.UI) {
+				if v.fit && v.FitWidth(extent) != u.Peek(v.zoom) {
+					v.fitTo(u, extent)
+				}
+			})
+		}
+	}
 	return ggui.Sz(width, size.H)
 }
 

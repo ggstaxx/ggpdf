@@ -70,6 +70,8 @@ type View struct {
 	overlay   func(page int) ggui.Widget
 	maxPixels int
 	mounted   bool
+	// fit says the zoom follows the width of the window of Pages.
+	fit bool
 }
 
 // New prepares doc for showing, which reads the size of every page.
@@ -109,7 +111,7 @@ func (v *View) PageSize(page int) ggpdf.Size { return v.strip.sizes[page] }
 // keeps it within MinZoom and MaxZoom.
 func (v *View) Zoom() ggui.Source[float64] { return v.zoom }
 
-// SetZoom changes the zoom. Pages keeps the place at the middle of the
+// SetZoom changes the zoom, and ends following the window's width. Pages keeps the place at the middle of the
 // top of its window where it is.
 func (v *View) SetZoom(u ggui.UI, zoom float64) {
 	v.SetZoomAt(u, zoom, ggui.Pt(u.Peek(v.window).W/2, 0))
@@ -122,6 +124,12 @@ func (v *View) SetZoomAt(u ggui.UI, zoom float64, at ggui.Point) {
 	if math.IsNaN(zoom) {
 		return
 	}
+	v.fit = false
+	v.zoomTo(u, zoom, at)
+}
+
+// zoomTo is SetZoomAt for a zoom that is a number.
+func (v *View) zoomTo(u ggui.UI, zoom float64, at ggui.Point) {
 	zoom = min(max(zoom, MinZoom), MaxZoom)
 	old := u.Peek(v.zoom)
 	if zoom == old {
@@ -159,11 +167,34 @@ func (v *View) FitPage(page int, size ggui.Size) float64 {
 func (v *View) Window() ggui.Source[ggui.Size] { return v.window }
 
 // ZoomToWidth zooms so that the widest page fills the width of the
-// window of Pages. It does nothing before Pages is laid out.
+// window of Pages, and keeps it filling it as the window changes, until
+// another zoom is set. Before Pages is laid out it waits for it.
 func (v *View) ZoomToWidth(u ggui.UI) {
+	v.fit = true
 	if width := u.Peek(v.window).W; width > 0 {
-		v.SetZoom(u, v.FitWidth(width))
+		v.fitTo(u, width)
 	}
+}
+
+// fitTo zooms to fit a window width logical pixels wide, keeping the place
+// at the middle of its top.
+func (v *View) fitTo(u ggui.UI, width float64) {
+	v.zoomTo(u, v.FitWidth(width), ggui.Pt(width/2, 0))
+}
+
+// FollowWidth has the View open filling the width of the window of Pages,
+// and follow it as ZoomToWidth does. Set it before the View is shown.
+func (v *View) FollowWidth() {
+	v.configure("FollowWidth")
+	v.fit = true
+}
+
+// Resume has the View take up the zoom and the place of old, a View of an
+// earlier state of the same file, say. Both then move together, so old is
+// to be shown no longer. Set it before the View is shown.
+func (v *View) Resume(old *View) {
+	v.configure("Resume")
+	v.zoom, v.offset, v.across, v.fit = old.zoom, old.offset, old.across, old.fit
 }
 
 // ZoomToPage zooms so that the page at the top of the window of Pages

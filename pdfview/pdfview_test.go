@@ -526,3 +526,46 @@ func TestRedrawDrawsAPageAgain(t *testing.T) {
 		t.Fatalf("after a redraw of page 2, drawn %v; want page 1 once and page 2 twice", doc.renders)
 	}
 }
+
+// A View that follows the width opens filling its window, stays filling it
+// as the window changes, and stops at another zoom. A View resuming it is
+// where it was.
+func TestFollowWidthAndResume(t *testing.T) {
+	f := newFake(5, ggpdf.Size{W: 200, H: 300})
+	v := New(f)
+	v.FollowWidth()
+	p := ggui.NewProbe(v.Pages(), ggui.Sz(424, 600))
+	defer p.Close()
+	fitted := func(width float64) {
+		t.Helper()
+		settle(t, p, f)
+		if got, want := zoomOf(p, v), v.FitWidth(width); got != want {
+			t.Fatalf("zoom = %v in a window %v wide, want %v", got, width, want)
+		}
+	}
+	fitted(424)
+	p.Resize(ggui.Sz(824, 600))
+	fitted(824)
+
+	p.Do(func(u ggui.UI) { v.SetZoom(u, 1.5); v.GoToPage(u, 3) })
+	p.Resize(ggui.Sz(424, 600))
+	settle(t, p, f)
+	var zoom float64
+	var page int
+	p.Do(func(u ggui.UI) { zoom, page = u.Peek(v.Zoom()), u.Peek(v.Current()) })
+	if zoom != 1.5 || page != 3 {
+		t.Fatalf("zoom, page = %v, %d after a zoom and a resize, want 1.5, 3", zoom, page)
+	}
+
+	next := New(newFake(5, ggpdf.Size{W: 200, H: 300}))
+	next.Resume(v)
+	p.Do(func(u ggui.UI) { zoom, page = u.Peek(next.Zoom()), u.Peek(next.Current()) })
+	if zoom != 1.5 || page != 3 {
+		t.Fatalf("zoom, page = %v, %d resumed, want 1.5, 3", zoom, page)
+	}
+}
+
+func zoomOf(p *ggui.Probe, v *View) (zoom float64) {
+	p.Do(func(u ggui.UI) { zoom = u.Peek(v.Zoom()) })
+	return zoom
+}
