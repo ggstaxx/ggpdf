@@ -111,6 +111,9 @@ Before a View is shown, `view.FollowWidth()` has it open fitted to the
 window's width, and `view.Resume(old)` takes up the zoom and place of
 another View, as after reading a changed file again.
 
+`pdfview.New` reads the size of every page. For a long or an untrusted
+document, do that off the UI goroutine first with `ggpdf.Sized(doc)`.
+
 Pages are drawn off the UI goroutine at the pixels of the screen they are
 on, only in and around the window, and again when the zoom changes; the
 last drawing stays, stretched, until the sharp one is ready.

@@ -46,6 +46,36 @@ type Document interface {
 	Close() error
 }
 
+// Sized is doc with the size of every page read now, so that asking for one
+// later reads nothing: read a long or an untrusted document's sizes off the
+// UI goroutine before a view of it is made there. An Annotator stays one.
+func Sized(doc Document) Document {
+	s := &sized{Document: doc, sizes: make([]Size, doc.NumPages()), errs: make([]error, doc.NumPages())}
+	for i := range s.sizes {
+		s.sizes[i], s.errs[i] = doc.PageSize(i)
+	}
+	if an, ok := doc.(Annotator); ok {
+		return struct {
+			*sized
+			Annotator
+		}{s, an}
+	}
+	return s
+}
+
+type sized struct {
+	Document
+	sizes []Size
+	errs  []error
+}
+
+func (s *sized) PageSize(page int) (Size, error) {
+	if page < 0 || page >= len(s.sizes) {
+		return s.Document.PageSize(page)
+	}
+	return s.sizes[page], s.errs[page]
+}
+
 // Link is an area of a page that leads somewhere.
 type Link struct {
 	// Area is what the link covers.
