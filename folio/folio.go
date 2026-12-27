@@ -12,13 +12,43 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"sync"
 
 	"github.com/abiriadev/ggpdf"
 	"github.com/gen2brain/folio/pdf"
 	"github.com/gen2brain/folio/raster"
 )
 
-type document struct{ doc *pdf.Document }
+type document struct {
+	doc *pdf.Document
+
+	// Folio lets go of what a page draws with when it closes, so a close
+	// waits for the calls under way: the last of them closes the file.
+	mu     sync.Mutex
+	calls  int
+	closed bool
+}
+
+var errClosed = errors.New("ggpdf/folio: closed")
+
+// enter counts a call in, and leave counts it out.
+func (d *document) enter() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return errClosed
+	}
+	d.calls++
+	return nil
+}
+
+func (d *document) leave() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.calls--; d.calls == 0 && d.closed {
+		d.doc.Close()
+	}
+}
 
 // Open opens the PDF file at path.
 func Open(path string) (ggpdf.Document, error) {
@@ -42,12 +72,25 @@ func open(fn func() (*pdf.Document, error)) (_ ggpdf.Document, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("ggpdf/folio: %w", err)
 	}
-	return &document{doc}, nil
+	return &document{doc: doc}, nil
 }
 
 func (d *document) NumPages() int { return d.doc.NumPages() }
 
-func (d *document) Close() error { return d.doc.Close() }
+// Close lets go of the document. It does not wait for calls under way,
+// which finish as they would have.
+func (d *document) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return nil
+	}
+	d.closed = true
+	if d.calls > 0 {
+		return nil
+	}
+	return d.doc.Close()
+}
 
 // with runs fn on a page of its own, which Folio allows beside other
 // pages of the document, and turns a panic over a damaged file into an
@@ -56,6 +99,10 @@ func (d *document) with(ctx context.Context, page int, fn func(*pdf.Page) error)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := d.enter(); err != nil {
+		return err
+	}
+	defer d.leave()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("ggpdf/folio: page %d: %v", page+1, r)
@@ -160,6 +207,10 @@ func (d *document) Outline(ctx context.Context) (items []ggpdf.OutlineItem, err 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if err := d.enter(); err != nil {
+		return nil, err
+	}
+	defer d.leave()
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("ggpdf/folio: outline: %v", r)
