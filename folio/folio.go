@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"runtime"
 	"sync"
 
 	"github.com/abiriadev/ggpdf"
@@ -27,6 +28,10 @@ type document struct {
 	mu     sync.Mutex
 	calls  int
 	closed bool
+
+	// drawing holds a place for each page being drawn, those given up on
+	// included, which Folio draws to the end.
+	drawing chan struct{}
 }
 
 var errClosed = errors.New("ggpdf/folio: closed")
@@ -72,7 +77,7 @@ func open(fn func() (*pdf.Document, error)) (_ ggpdf.Document, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("ggpdf/folio: %w", err)
 	}
-	return &document{doc: doc}, nil
+	return &document{doc: doc, drawing: make(chan struct{}, max(2, runtime.GOMAXPROCS(0)/2))}, nil
 }
 
 func (d *document) NumPages() int { return d.doc.NumPages() }
@@ -131,18 +136,41 @@ func (d *document) PageSize(page int) (size ggpdf.Size, err error) {
 	return size, err
 }
 
-func (d *document) Render(ctx context.Context, page int, scale float64) (img *image.RGBA, err error) {
+// Render draws a page. Folio cannot be stopped part way, so when ctx ends
+// Render returns and the drawing finishes on its own, its place held until
+// then: a page that takes long holds up only the others of its document.
+func (d *document) Render(ctx context.Context, page int, scale float64) (*image.RGBA, error) {
 	if scale <= 0 {
 		return nil, errors.New("ggpdf/folio: scale must be positive")
 	}
-	err = d.with(ctx, page, func(p *pdf.Page) error {
-		img, err = p.ImageDPI(72 * scale)
-		return err
-	})
-	if err != nil {
-		return nil, err
+	select {
+	case d.drawing <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	return img, nil
+	type drawn struct {
+		img *image.RGBA
+		err error
+	}
+	done := make(chan drawn, 1)
+	go func() {
+		defer func() { <-d.drawing }()
+		var r drawn
+		r.err = d.with(ctx, page, func(p *pdf.Page) (err error) {
+			r.img, err = p.ImageDPI(72 * scale)
+			return err
+		})
+		if r.err != nil {
+			r.img = nil
+		}
+		done <- r
+	}()
+	select {
+	case r := <-done:
+		return r.img, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func rect(r raster.Rect) ggpdf.Rect {
