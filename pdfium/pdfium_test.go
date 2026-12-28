@@ -3,8 +3,8 @@ package pdfium_test
 import (
 	"testing"
 
-	"github.com/abiriadev/ggpdf/internal/conformance"
-	"github.com/abiriadev/ggpdf/pdfium"
+	"github.com/ggstaxx/ggpdf/internal/conformance"
+	"github.com/ggstaxx/ggpdf/pdfium"
 )
 
 func TestConformance(t *testing.T) {

@@ -3,7 +3,7 @@ package pdfview
 import (
 	"image/color"
 
-	"github.com/abiriadev/ggpdf"
+	"github.com/ggstaxx/ggpdf"
 	"github.com/ironpark/ggui"
 )
 

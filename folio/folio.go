@@ -15,9 +15,9 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/abiriadev/ggpdf"
 	"github.com/gen2brain/folio/pdf"
 	"github.com/gen2brain/folio/raster"
+	"github.com/ggstaxx/ggpdf"
 )
 
 type document struct {

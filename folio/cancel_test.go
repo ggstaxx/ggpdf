@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/abiriadev/ggpdf/folio"
+	"github.com/ggstaxx/ggpdf/folio"
 )
 
 // A render whose context ends returns then, however long the page takes.

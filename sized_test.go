@@ -3,8 +3,8 @@ package ggpdf_test
 import (
 	"testing"
 
-	"github.com/abiriadev/ggpdf"
-	"github.com/abiriadev/ggpdf/folio"
+	"github.com/ggstaxx/ggpdf"
+	"github.com/ggstaxx/ggpdf/folio"
 )
 
 func TestSized(t *testing.T) {

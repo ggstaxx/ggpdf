@@ -9,9 +9,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/abiriadev/ggpdf"
-	"github.com/abiriadev/ggpdf/internal/conformance"
-	"github.com/abiriadev/ggpdf/pdfium"
+	"github.com/ggstaxx/ggpdf"
+	"github.com/ggstaxx/ggpdf/internal/conformance"
+	"github.com/ggstaxx/ggpdf/pdfium"
 )
 
 // engine is an engine for a test, its compiled code kept between runs.

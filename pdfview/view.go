@@ -21,7 +21,7 @@ import (
 	"math"
 	"sync/atomic"
 
-	"github.com/abiriadev/ggpdf"
+	"github.com/ggstaxx/ggpdf"
 	"github.com/ironpark/ggui"
 )
 

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/abiriadev/ggpdf/internal/conformance"
-	"github.com/abiriadev/ggpdf/pdfium"
+	"github.com/ggstaxx/ggpdf/internal/conformance"
+	"github.com/ggstaxx/ggpdf/pdfium"
 )
 
 // library is the native PDFium the tests run, or they are skipped.

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/abiriadev/ggpdf"
 	"github.com/gen2brain/folio/syntax"
+	"github.com/ggstaxx/ggpdf"
 )
 
 // object is an object of a file made by build.

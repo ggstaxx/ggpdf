@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/abiriadev/ggpdf/folio"
+	"github.com/ggstaxx/ggpdf/folio"
 )
 
 func TestCloseWhileDrawing(t *testing.T) {

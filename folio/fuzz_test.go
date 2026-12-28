@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/abiriadev/ggpdf/folio"
+	"github.com/ggstaxx/ggpdf/folio"
 )
 
 // FuzzOpen holds a damaged file to an error, never a panic, from opening it

@@ -3,7 +3,7 @@ package pdfview
 import (
 	"sort"
 
-	"github.com/abiriadev/ggpdf"
+	"github.com/ggstaxx/ggpdf"
 )
 
 // strip is the arithmetic of pages stacked in a column: every page's size

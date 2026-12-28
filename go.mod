@@ -1,4 +1,4 @@
-module github.com/abiriadev/ggpdf
+module github.com/ggstaxx/ggpdf
 
 go 1.27.4
 

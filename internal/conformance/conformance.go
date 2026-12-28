@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/abiriadev/ggpdf"
+	"github.com/ggstaxx/ggpdf"
 )
 
 // Fixture is the path of a file in internal/testdata.

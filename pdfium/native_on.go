@@ -2,7 +2,7 @@
 
 package pdfium
 
-import "github.com/abiriadev/ggpdf/pdfium/internal/native"
+import "github.com/ggstaxx/ggpdf/pdfium/internal/native"
 
 // openNative opens the PDFium library at path, and returns what closes
 // what was opened with it.

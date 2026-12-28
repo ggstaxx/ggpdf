@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/abiriadev/ggpdf"
+	"github.com/ggstaxx/ggpdf"
 	"github.com/ironpark/ggui"
 	"github.com/ironpark/ggui/widget"
 )

@@ -93,7 +93,7 @@
 
           meta = {
             description = "Read PDF documents in ggui apps";
-            homepage = "https://github.com/abiriadev/ggpdf";
+            homepage = "https://github.com/ggstaxx/ggpdf";
             license = lib.licenses.mit;
             mainProgram = "viewer";
             platforms = lib.platforms.linux ++ lib.platforms.darwin;
